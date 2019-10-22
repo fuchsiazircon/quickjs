@@ -29,6 +29,14 @@
 
 #include "quickjs.h"
 
+#if defined(__Fuchsia__)
+#include <zircon/types.h>
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name);
 JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name);
 void js_std_add_helpers(JSContext *ctx, int argc, char **argv);
@@ -42,5 +50,20 @@ JSModuleDef *js_module_loader(JSContext *ctx,
                               const char *module_name, void *opaque);
 void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
                         int flags);
+
+#if defined(__Fuchsia__)
+
+typedef struct {
+  zx_handle_t handle;
+  zx_obj_type_t type;
+} JSFuchsiaHandle;
+
+void wait_for_zx_handle(JSContext *ctx, JSFuchsiaHandle *handle, uint32_t signals,
+                        JSValueConst *value);
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif
+#endif // defined(__Fuchsia__)
 
 #endif /* QUICKJS_LIBC_H */
