@@ -157,8 +157,10 @@ import * as os from "os";
             }
         }
 
-        /* install a Ctrl-C signal handler */
-        os.signal(os.SIGINT, sigint_handler);
+        if (os.signal) {
+            /* install a Ctrl-C signal handler */
+            os.signal(os.SIGINT, sigint_handler);
+	}
 
         /* install a handler to read stdin */
         term_read_buf = new Uint8Array(64);
@@ -838,8 +840,10 @@ import * as os from "os";
                 readline_cb(null);
                 return;
             case -3:
-                /* uninstall a Ctrl-C signal handler */
-                os.signal(os.SIGINT, null);
+		if (os.signal) {
+                    /* uninstall a Ctrl-C signal handler */
+                    os.signal(os.SIGINT, null);
+		}
                 /* uninstall the stdin read handler */
                 os.setReadHandler(term_fd, null);
                 return;

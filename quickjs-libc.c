@@ -49,6 +49,14 @@
 typedef sig_t sighandler_t;
 #endif
 #endif
+#if defined(__Fuchsia__)
+#include <poll.h>
+#include <zircon/status.h>
+#include <zircon/syscalls.h>
+#include <zircon/syscalls/port.h>
+#include <lib/fdio/fdio.h>
+#include <lib/fdio/unsafe.h>
+#endif
 
 #include "cutils.h"
 #include "list.h"
@@ -84,10 +92,22 @@ typedef struct {
     JSValue func;
 } JSOSTimer;
 
+#ifdef __Fuchsia__
+typedef struct {
+    struct list_head link;
+    zx_handle_t handle;
+    zx_signals_t signals;
+    JSValue func;
+} JSOSHandleHandler;
+#endif
+
 /* initialize the lists so js_std_free_handlers() can always be called */
 static struct list_head os_rw_handlers = LIST_HEAD_INIT(os_rw_handlers);
 static struct list_head os_signal_handlers = LIST_HEAD_INIT(os_signal_handlers);
 static struct list_head os_timers = LIST_HEAD_INIT(os_timers);
+#ifdef __Fuchsia__
+static struct list_head os_handle_handlers = LIST_HEAD_INIT(os_handle_handlers);
+#endif
 static uint64_t os_pending_signals;
 static int eval_script_recurse;
 static int (*os_poll_func)(JSContext *ctx);
@@ -1628,6 +1648,18 @@ static JSValue js_os_setReadHandler(JSContext *ctx, JSValueConst this_val,
     return JS_UNDEFINED;
 }
 
+#if defined(__Fuchsia__)
+
+static void free_handle_handler(JSRuntime *rt, JSOSHandleHandler *hh) {
+  list_del(&hh->link);
+  JS_FreeValueRT(rt, hh->func);
+  js_free_rt(rt, hh);
+}
+
+#endif
+
+#if !defined(__Fuchsia__)
+
 static JSOSSignalHandler *find_sh(int sig_num)
 {
     JSOSSignalHandler *sh;
@@ -1697,6 +1729,8 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
     }
     return JS_UNDEFINED;
 }
+
+#endif  // !defined(__fuchsia__)
 
 #if defined(__linux__) || defined(__APPLE__)
 static int64_t get_time_ms(void)
@@ -1881,6 +1915,129 @@ static int js_os_poll(JSContext *ctx)
     }
     return 0;
 }
+#elif defined(__Fuchsia__)
+void wait_for_zx_handle(JSContext *ctx, JSFuchsiaHandle *h, uint32_t signals, JSValueConst *value) {
+  JSOSHandleHandler *hh = js_mallocz(ctx, sizeof(JSOSHandleHandler));
+  hh->handle = h->handle;
+  hh->signals = signals;
+  hh->func = JS_DupValue(ctx, *value);
+  list_add_tail(&hh->link, &os_handle_handlers);
+}
+
+static int js_os_poll(JSContext *ctx) {
+  struct list_head *el;
+  zx_status_t status;
+  zx_time_t deadline = ZX_TIME_INFINITE;
+
+  if (list_empty(&os_rw_handlers) && list_empty(&os_handle_handlers) && list_empty(&os_timers)) {
+    return -1;
+  }
+
+  if (!list_empty(&os_timers)) {
+    zx_time_t cur_time;
+    status = zx_clock_get(ZX_CLOCK_MONOTONIC, &cur_time);
+    assert(status == ZX_OK);
+
+    list_for_each(el, &os_timers) {
+      JSOSTimer *th = list_entry(el, JSOSTimer, link);
+      // TODO(ianloic): make safe from overflows
+      zx_time_t timer_deadline = th->timeout * 1000000;
+      if (cur_time >= timer_deadline) {
+        /* the timer expired */
+        JSValue func = th->func;
+        th->func = JS_UNDEFINED;
+        unlink_timer(JS_GetRuntime(ctx), th);
+        if (!th->has_object)
+          free_timer(JS_GetRuntime(ctx), th);
+        call_handler(ctx, func);
+        JS_FreeValue(ctx, func);
+        return 0;
+      } else if (timer_deadline < deadline) {
+        deadline = timer_deadline;
+      }
+    }
+  }
+  // TODO: timer slack
+
+  if (list_empty(&os_rw_handlers) && list_empty(&os_handle_handlers)) {
+    // Not waiting on any IO
+    assert(deadline != ZX_TIME_INFINITE);
+    status = zx_nanosleep(deadline);
+    assert(status == ZX_OK);
+    return 0;
+  }
+
+  zx_handle_t port = ZX_HANDLE_INVALID;
+  status = zx_port_create(0, &port);
+  assert(status == ZX_OK);
+
+  if (!list_empty(&os_handle_handlers)) {
+    list_for_each(el, &os_handle_handlers) {
+      JSOSHandleHandler *hh = list_entry(el, JSOSHandleHandler, link);
+      status = zx_object_wait_async(hh->handle, port, (uint64_t)hh, hh->signals, 0);
+      assert(status == ZX_OK);
+    }
+  }
+
+  if (!list_empty(&os_rw_handlers)) {
+    list_for_each(el, &os_rw_handlers) {
+      JSOSRWHandler *rh = list_entry(el, JSOSRWHandler, link);
+
+      fdio_t *io = fdio_unsafe_fd_to_io(rh->fd);
+      assert(io != NULL);
+
+      zx_handle_t handle;
+      zx_signals_t signals;
+      uint32_t events = 0;
+      if (!JS_IsNull(rh->rw_func[0])) {
+        events |= POLLIN;
+      }
+      if (!JS_IsNull(rh->rw_func[1])) {
+        events |= POLLOUT;
+      }
+      fdio_unsafe_wait_begin(io, events, &handle, &signals);
+      fdio_unsafe_release(io);
+
+      status = zx_object_wait_async(handle, port, ((uint64_t)rh) + 1, signals, 0);
+      assert(status == ZX_OK);
+    }
+  }
+
+  zx_port_packet_t packet;
+  status = zx_port_wait(port, deadline, &packet);
+  zx_handle_close(port);
+
+  if (status == ZX_ERR_TIMED_OUT) {
+    return 0;
+  }
+
+  assert(status == ZX_OK);
+  assert(packet.type == ZX_PKT_TYPE_SIGNAL_ONE);
+  assert(packet.status == ZX_OK);
+
+  if (packet.key % 2) {
+    // Packet for rw handler
+    JSOSRWHandler *rh = (JSOSRWHandler *)(packet.key - 1);
+    fdio_t *io = fdio_unsafe_fd_to_io(rh->fd);
+    assert(io != NULL);
+
+    uint32_t events;
+    fdio_unsafe_wait_end(io, packet.signal.observed, &events);
+    fdio_unsafe_release(io);
+
+    if (events & POLLIN && !JS_IsNull(rh->rw_func[0])) {
+      call_handler(ctx, rh->rw_func[0]);
+    } else if (events & POLLOUT && !JS_IsNull(rh->rw_func[1])) {
+      call_handler(ctx, rh->rw_func[1]);
+    }
+  } else {
+    // Packet for handle handler
+    JSOSHandleHandler *hh = (JSOSHandleHandler *)packet.key;
+    call_handler(ctx, hh->func);
+  }
+  return 0;
+}
+
 #else
 static int js_os_poll(JSContext *ctx)
 {
@@ -2512,6 +2669,8 @@ static JSValue js_os_dup2(JSContext *ctx, JSValueConst this_val,
 #define OS_PLATFORM "darwin"
 #elif defined(EMSCRIPTEN)
 #define OS_PLATFORM "js"
+#elif defined(__Fuchsia__)
+#define OS_PLATFORM "fuchsia"
 #else
 #define OS_PLATFORM "linux"
 #endif
@@ -2542,6 +2701,7 @@ static const JSCFunctionListEntry js_os_funcs[] = {
     JS_CFUNC_DEF("rename", 2, js_os_rename ),
     JS_CFUNC_MAGIC_DEF("setReadHandler", 2, js_os_setReadHandler, 0 ),
     JS_CFUNC_MAGIC_DEF("setWriteHandler", 2, js_os_setReadHandler, 1 ),
+#if !defined(__Fuchsia__)
     JS_CFUNC_DEF("signal", 2, js_os_signal ),
     OS_FLAG(SIGINT),
     OS_FLAG(SIGABRT),
@@ -2549,6 +2709,7 @@ static const JSCFunctionListEntry js_os_funcs[] = {
     OS_FLAG(SIGILL),
     OS_FLAG(SIGSEGV),
     OS_FLAG(SIGTERM),
+#endif // !defined(__Fuchsia__)
 #if !defined(_WIN32)
     OS_FLAG(SIGQUIT),
     OS_FLAG(SIGPIPE),
@@ -2671,6 +2832,11 @@ void js_std_add_helpers(JSContext *ctx, int argc, char **argv)
     init_list_head(&os_rw_handlers);
     init_list_head(&os_signal_handlers);
     init_list_head(&os_timers);
+
+#if defined(__Fuchsia__)
+    init_list_head(&os_handle_handlers);
+#endif
+
     os_pending_signals = 0;
 }
 
@@ -2683,10 +2849,12 @@ void js_std_free_handlers(JSRuntime *rt)
         free_rw_handler(rt, rh);
     }
 
+#if !defined(__Fuchsia__)
     list_for_each_safe(el, el1, &os_signal_handlers) {
         JSOSSignalHandler *sh = list_entry(el, JSOSSignalHandler, link);
         free_sh(rt, sh);
     }
+#endif  // !defined(__Fuchsia__)
     
     list_for_each_safe(el, el1, &os_timers) {
         JSOSTimer *th = list_entry(el, JSOSTimer, link);
@@ -2694,6 +2862,13 @@ void js_std_free_handlers(JSRuntime *rt)
         if (!th->has_object)
             free_timer(rt, th);
     }
+
+#if defined(__Fuchsia__)
+    list_for_each_safe(el, el1, &os_handle_handlers) {
+      JSOSHandleHandler *hh = list_entry(el, JSOSHandleHandler, link);
+      free_handle_handler(rt, hh);
+    }
+#endif
 }
 
 void js_std_dump_error(JSContext *ctx)
