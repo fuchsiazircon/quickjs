@@ -1,0 +1,27 @@
+{
+  "comments": [
+    {
+      "key": {
+        "uuid": "ae16f057_57587078",
+        "filename": "quickjs-libc.c",
+        "patchSetId": 2
+      },
+      "lineNbr": 1733,
+      "author": {
+        "id": 5345
+      },
+      "writtenOn": "2019-10-23T20:50:13Z",
+      "side": 1,
+      "message": "nit: capital F",
+      "range": {
+        "startLine": 1733,
+        "startChar": 21,
+        "endLine": 1733,
+        "endChar": 23
+      },
+      "revId": "e4648eace50dd6fdfd4ac07482e2ebe24d4d4e68",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269",
+      "unresolved": true
+    }
+  ]
+}
