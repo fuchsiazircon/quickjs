@@ -15,6 +15,7 @@ config("qjs-config") {
     "CONFIG_VERSION=\"" + version_lines[0] + "\"",
   ]
   cflags = [
+    "-Wno-implicit-int-float-conversion",
     "-Wno-sign-compare",
     "-Wno-unused-variable",
     "-funsigned-char",
@@ -33,14 +34,12 @@ source_set("qjs-lib") {
     "quickjs.c",
   ]
 
-   if (is_fuchsia) {
+  if (is_fuchsia) {
     deps = [
       "//zircon/public/lib/fdio",
     ]
   }
-   public_configs = [ ":qjs-config" ]
-
-  
+  public_configs = [ ":qjs-config" ]
 }
 
 executable("qjsc") {
@@ -126,8 +125,8 @@ test("qjs_test") {
 
   deps = [
     ":qjs-lib",
-    "//third_party/googletest:gtest",
     "//src/lib/fxl/test:gtest_main",
+    "//third_party/googletest:gtest",
   ]
 
   if (is_fuchsia) {
@@ -136,14 +135,16 @@ test("qjs_test") {
 }
 
 unittest_package("qjs_tests") {
-   deps = [ ":qjs_test" ]
-   tests = [
-     {
-       name = "qjs_test"
-       environments = basic_envs
+  deps = [
+    ":qjs_test",
+  ]
+  tests = [
+    {
+      name = "qjs_test"
+      environments = basic_envs
     },
-   ]
- }
+  ]
+}
 
 install_host_tools("quickjs_host") {
   deps = [
