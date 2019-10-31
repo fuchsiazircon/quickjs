@@ -2,11 +2,11 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/compiled_action.gni")
 import("//build/host.gni")
 import("//build/package.gni")
 import("//build/test.gni")
 import("//build/test/test_package.gni")
+import("//third_party/quickjs/compiled_js.gni")
 
 config("qjs-config") {
   version_lines = read_file("VERSION", "list lines")
@@ -49,40 +49,6 @@ executable("qjsc") {
   deps = [
     ":qjs-lib",
   ]
-}
-
-template("compiled_js") {
-  generate_target = "${target_name}_gen"
-  generated_file = "${target_gen_dir}/${target_name}.c"
-
-  compiled_action(generate_target) {
-    tool = ":qjsc"
-    inputs = [
-      invoker.source,
-    ]
-    outputs = [
-      generated_file,
-    ]
-    args = [
-      "-c",
-      "-o",
-      rebase_path(generated_file),
-    ]
-    if (defined(invoker.module) && invoker.module) {
-      args += [ "-m" ]
-    }
-
-    args += [ rebase_path(invoker.source) ]
-  }
-
-  source_set(target_name) {
-    sources = [
-      generated_file,
-    ]
-    deps = [
-      ":${generate_target}",
-    ]
-  }
 }
 
 compiled_js("repl") {

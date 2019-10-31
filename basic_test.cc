@@ -34,7 +34,7 @@ TEST(Qjs, Sanity) {
 
   ASSERT_FALSE(JS_IsException(init_run));
 
-  std::string hello_world = "Hello World\n";
+  std::string hello_world = "Hello World";
   std::string test_val = "globalThis.std.printf('" + hello_world + "');";
   JSValue result = JS_Eval(ctx, test_val.c_str(), test_val.length(), "test", 0);
   int32_t len;
