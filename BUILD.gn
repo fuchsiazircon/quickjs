@@ -13,6 +13,7 @@ config("qjs-config") {
   defines = [
     "_GNU_SOURCE",
     "CONFIG_VERSION=\"" + version_lines[0] + "\"",
+    "CONFIG_BIGNUM",
   ]
   cflags = [
     "-Wno-implicit-int-float-conversion",
@@ -56,6 +57,11 @@ compiled_js("repl") {
   module = true
 }
 
+compiled_js("qjscalc") {
+  source = "qjscalc.js"
+  module = true
+}
+
 executable("qjs") {
   # based on QJS_OBJS
   sources = [
@@ -65,6 +71,7 @@ executable("qjs") {
   deps = [
     ":qjs-lib",
     ":repl",
+    ":qjscalc",
   ]
 
   if (is_fuchsia) {
