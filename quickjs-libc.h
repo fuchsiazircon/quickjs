@@ -61,6 +61,10 @@ typedef struct {
 void wait_for_zx_handle(JSContext *ctx, JSFuchsiaHandle *handle, uint32_t signals,
                         JSValueConst *value);
 
+// Stops polling on the given handle. We may have multiple different polls occuring at once on a
+// given handle.  n says how many to stop waiting for.  -1 means "all of them".
+void stop_waiting_for_zx_handle(JSRuntime* rt, JSFuchsiaHandle *h, int n);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif

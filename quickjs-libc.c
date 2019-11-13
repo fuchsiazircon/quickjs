@@ -1924,6 +1924,21 @@ void wait_for_zx_handle(JSContext *ctx, JSFuchsiaHandle *h, uint32_t signals, JS
   list_add_tail(&hh->link, &os_handle_handlers);
 }
 
+void stop_waiting_for_zx_handle(JSRuntime *rt, JSFuchsiaHandle *h, int n) {
+  struct list_head *el, *el1;
+  if (!list_empty(&os_handle_handlers)) {
+    list_for_each_safe(el, el1, &os_handle_handlers) {
+      JSOSHandleHandler *hh = list_entry(el, JSOSHandleHandler, link);
+      if (hh->handle == h->handle) {
+        free_handle_handler(rt, hh);
+        if (n-- == 0) {
+          return;
+        }
+      }
+    }
+  }
+}
+
 static int js_os_poll(JSContext *ctx) {
   struct list_head *el;
   zx_status_t status;
@@ -1975,7 +1990,10 @@ static int js_os_poll(JSContext *ctx) {
     list_for_each(el, &os_handle_handlers) {
       JSOSHandleHandler *hh = list_entry(el, JSOSHandleHandler, link);
       status = zx_object_wait_async(hh->handle, port, (uint64_t)hh, hh->signals, 0);
-      assert(status == ZX_OK);
+      if (status != ZX_OK) {
+        fprintf(stderr, "Bad status from wait_async: %d\n", status);
+        assert(status == ZX_OK);
+      }
     }
   }
 
@@ -2034,6 +2052,9 @@ static int js_os_poll(JSContext *ctx) {
     // Packet for handle handler
     JSOSHandleHandler *hh = (JSOSHandleHandler *)packet.key;
     call_handler(ctx, hh->func);
+    JSFuchsiaHandle fh;
+    fh.handle = hh->handle;
+    stop_waiting_for_zx_handle(JS_GetRuntime(ctx), &fh, 1);
   }
   return 0;
 }
