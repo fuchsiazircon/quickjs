@@ -16,6 +16,24 @@
       "revId": "ca272d5b139235e2d34d74214a16f9fc6d5cc8a6",
       "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269",
       "unresolved": true
+    },
+    {
+      "key": {
+        "uuid": "21424822_e6410689",
+        "filename": "quickjs-libc.c",
+        "patchSetId": 2
+      },
+      "lineNbr": 1933,
+      "author": {
+        "id": 30079
+      },
+      "writtenOn": "2019-11-14T17:49:24Z",
+      "side": 1,
+      "message": "Because this is single threaded, and all zx_object_wait_async() calls are done in js_os_poll against a port that is scoped to that function, there should not be any pending zx_object_wait_async calls.\n\nBasically, this is just removing the handle from a list of handles for which we should call zx_object_wait_async the next time we call poll().\n\nThis may be an inefficient way of doing this - perhaps there should be a persistent port, and wait() above should wait_async, and this function should port_cancel - but it doesn\u0027t work that way.\n\nI didn\u0027t write this code, so if you have a different interpretation, I\u0027m interested...",
+      "parentUuid": "3d7245fe_42046a8b",
+      "revId": "ca272d5b139235e2d34d74214a16f9fc6d5cc8a6",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269",
+      "unresolved": true
     }
   ]
 }
