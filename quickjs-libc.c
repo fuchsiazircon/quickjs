@@ -1931,7 +1931,7 @@ void stop_waiting_for_zx_handle(JSRuntime *rt, JSFuchsiaHandle *h, int n) {
       JSOSHandleHandler *hh = list_entry(el, JSOSHandleHandler, link);
       if (hh->handle == h->handle) {
         free_handle_handler(rt, hh);
-        if (n-- == 0) {
+        if (--n == 0) {
           return;
         }
       }
