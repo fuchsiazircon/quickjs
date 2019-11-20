@@ -1732,7 +1732,7 @@ static JSValue js_os_signal(JSContext *ctx, JSValueConst this_val,
 
 #endif  // !defined(__Fuchsia__)
 
-#if defined(__linux__) || defined(__APPLE__)
+#if defined(__linux__) || defined(__APPLE__) || defined(__Fuchsia__)
 static int64_t get_time_ms(void)
 {
     struct timespec ts;
@@ -1949,15 +1949,13 @@ static int js_os_poll(JSContext *ctx) {
   }
 
   if (!list_empty(&os_timers)) {
-    zx_time_t cur_time;
-    status = zx_clock_get(ZX_CLOCK_MONOTONIC, &cur_time);
-    assert(status == ZX_OK);
-
+    int64_t cur_time = get_time_ms();
+    
     list_for_each(el, &os_timers) {
       JSOSTimer *th = list_entry(el, JSOSTimer, link);
       // TODO(ianloic): make safe from overflows
       zx_time_t timer_deadline = th->timeout * 1000000;
-      if (cur_time >= timer_deadline) {
+      if (cur_time >= th->timeout) {
         /* the timer expired */
         JSValue func = th->func;
         th->func = JS_UNDEFINED;
