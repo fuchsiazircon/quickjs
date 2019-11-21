@@ -1,0 +1,27 @@
+{
+  "comments": [
+    {
+      "key": {
+        "uuid": "3b26deec_85fa7ffa",
+        "filename": "basic_test.cc",
+        "patchSetId": 2
+      },
+      "lineNbr": 13,
+      "author": {
+        "id": 30079
+      },
+      "writtenOn": "2019-11-21T19:09:50Z",
+      "side": 1,
+      "message": "There\u0027s a redundant newline here.",
+      "range": {
+        "startLine": 13,
+        "startChar": 0,
+        "endLine": 13,
+        "endChar": 0
+      },
+      "revId": "958060e4d9f4cf09186c66cc6e77b816b9b3395b",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269",
+      "unresolved": true
+    }
+  ]
+}
