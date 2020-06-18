@@ -37,7 +37,7 @@ source_set("qjs-lib") {
 
   if (is_fuchsia) {
     deps = [
-      "//zircon/public/lib/fdio",
+      "//sdk/lib/fdio",
     ]
 
     # TODO(47041): UBSan has found an instance of undefined behavior in this target.
