@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "key": {
+        "uuid": "32f41372_a5a411c0",
+        "filename": "BUILD.gn",
+        "patchSetId": 1
+      },
+      "lineNbr": 19,
+      "author": {
+        "id": 5235
+      },
+      "writtenOn": "2020-09-11T02:20:47Z",
+      "side": 1,
+      "message": "needs comments",
+      "revId": "a4623f04115ed95d3310d7b0c69fa8401e809da5",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269",
+      "unresolved": true
+    }
+  ]
+}
