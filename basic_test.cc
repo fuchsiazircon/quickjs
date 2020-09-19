@@ -2,18 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <zircon/syscalls.h>
+
 #include <string>
 
 #include "gtest/gtest.h"
 #include "quickjs-libc.h"
 #include "quickjs.h"
 
-#include <zircon/syscalls.h>
-
 // Sanity check test to make sure Hello World works.
 TEST(Qjs, Sanity) {
   JSRuntime *rt = JS_NewRuntime();
   ASSERT_NE(rt, nullptr) << "Cannot allocate JS runtime";
+
+  js_std_init_handlers(rt);
 
   JSContext *ctx = JS_NewContext(rt);
   ASSERT_NE(ctx, nullptr) << "Cannot allocate JS context";
@@ -53,6 +55,8 @@ TEST(Qjs, SetTimeout) {
   JSRuntime *rt = JS_NewRuntime();
   ASSERT_NE(rt, nullptr) << "Cannot allocate JS runtime";
 
+  js_std_init_handlers(rt);
+
   JSContext *ctx = JS_NewContext(rt);
   ASSERT_NE(ctx, nullptr) << "Cannot allocate JS context";
 
@@ -75,8 +79,9 @@ TEST(Qjs, SetTimeout) {
   ASSERT_FALSE(JS_IsException(init_run));
 
   js_std_loop(ctx);
-  std::string test_val = "var a = false;"
-                         "os.setTimeout(() => {a = true;}, 1);";
+  std::string test_val =
+      "var a = false;"
+      "os.setTimeout(() => {a = true;}, 1);";
   JSValue intermediate = JS_Eval(ctx, test_val.c_str(), test_val.length(), "test", 0);
   zx_nanosleep(zx_deadline_after(ZX_MSEC(1)));
   js_std_loop(ctx);

@@ -41,6 +41,7 @@ JSModuleDef *js_init_module_std(JSContext *ctx, const char *module_name);
 JSModuleDef *js_init_module_os(JSContext *ctx, const char *module_name);
 void js_std_add_helpers(JSContext *ctx, int argc, char **argv);
 void js_std_loop(JSContext *ctx);
+void js_std_init_handlers(JSRuntime *rt);
 void js_std_free_handlers(JSRuntime *rt);
 void js_std_dump_error(JSContext *ctx);
 uint8_t *js_load_file(JSContext *ctx, size_t *pbuf_len, const char *filename);
@@ -50,7 +51,11 @@ JSModuleDef *js_module_loader(JSContext *ctx,
                               const char *module_name, void *opaque);
 void js_std_eval_binary(JSContext *ctx, const uint8_t *buf, size_t buf_len,
                         int flags);
-
+void js_std_promise_rejection_tracker(JSContext *ctx, JSValueConst promise,
+                                      JSValueConst reason,
+                                      JS_BOOL is_handled, void *opaque);
+void js_std_set_worker_new_context_func(JSContext *(*func)(JSRuntime *rt));
+                                        
 #if defined(__Fuchsia__)
 
 typedef struct {
@@ -65,9 +70,9 @@ void wait_for_zx_handle(JSContext *ctx, JSFuchsiaHandle *handle, uint32_t signal
 // given handle.  n says how many to stop waiting for.  -1 means "all of them".
 void stop_waiting_for_zx_handle(JSRuntime* rt, JSFuchsiaHandle *h, int n);
 
-#ifdef __cplusplus
-}  // extern "C"
-#endif
 #endif // defined(__Fuchsia__)
+#ifdef __cplusplus
+} /* extern "C" { */
+#endif
 
 #endif /* QUICKJS_LIBC_H */
