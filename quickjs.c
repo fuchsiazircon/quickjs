@@ -2329,18 +2329,17 @@ JSRuntime *JS_GetRuntime(JSContext *ctx)
 
 // TODO(fxb/60081): For the purposes of backwards-compatibility, we renamed
 // upstream's JS_SetMaxStackSize to JS_SetMaxStackSize_New.  Migrate callers of
-// JS_SetMaxStackSize to JS_SetMaxStackSize_New, then make JS_SetMaxStackSize a
-// duplicate of JS_SetMaxStackSize_New, then migrate callers to
-// JS_SetMaxStackSize, then delete JS_SetMaxStackSize_New.
+// JS_SetMaxStackSize to JS_SetMaxStackSize_New (check) , then make
+// JS_SetMaxStackSize a duplicate of JS_SetMaxStackSize_New (check), then
+// migrate callers to JS_SetMaxStackSize, then delete JS_SetMaxStackSize_New.
 
 void JS_SetMaxStackSize_New(JSRuntime *rt, size_t stack_size)
 {
     rt->stack_size = stack_size;
 }
 
-void JS_SetMaxStackSize(JSContext *ctx, size_t stack_size)
+void JS_SetMaxStackSize(JSRuntime *rt, size_t stack_size)
 {
-    JSRuntime *rt = ctx->rt;
     rt->stack_size = stack_size;
 }
 
