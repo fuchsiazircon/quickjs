@@ -15,6 +15,7 @@ config("qjs-config") {
     "CONFIG_VERSION=\"" + version_lines[0] + "\"",
     "CONFIG_BIGNUM",
   ]
+
   # Suppress warnings in upstream code that are triggered by Fuchsia compilation flags.
   cflags = [
     "-Wno-conversion",
@@ -75,7 +76,7 @@ executable("qjs") {
   ]
 
   if (is_fuchsia) {
-    libs = [ "zircon" ]
+    deps += [ "//src/zircon/lib/zircon" ]
   }
 }
 
@@ -100,7 +101,7 @@ test("qjs_test") {
   ]
 
   if (is_fuchsia) {
-    libs = [ "zircon" ]
+    deps += [ "//src/zircon/lib/zircon" ]
   }
 }
 
