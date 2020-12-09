@@ -538,17 +538,36 @@ static js_force_inline JSValue JS_NewUint32(JSContext *ctx, uint32_t val)
 JSValue JS_NewBigInt64(JSContext *ctx, int64_t v);
 JSValue JS_NewBigUint64(JSContext *ctx, uint64_t v);
 
+// This is a portable, compiler-independent way of getting a two's complement
+// representation of a signed 32-bit int from an unsigned 32-bit int without
+// assuming the underlying representation of a signed int.
+//
+// Clang effectively optimizes this calculation away into a no-op.
+#define TWOS_COMPLEMENT_UINT32_TO_INT32(x) \
+    (((x) <= INT32_MAX) ? (int32_t)(x) : ((int32_t)((x) - (uint32_t)(INT32_MIN)) + INT32_MIN))
+
 static js_force_inline JSValue JS_NewFloat64(JSContext *ctx, double d)
 {
     JSValue v;
-    int32_t val;
     union {
         double d;
         uint64_t u;
     } u, t;
     u.d = d;
-    val = (int32_t)d;
+
+    // The integral value for `d` contains a two's complement representation of
+    // a 32-bit signed int. We cannot directly convert to an int32_t because
+    // it's possible for the floating point representation to be a value very
+    // close to INT32_MAX, but due to the nature of floating points, can be
+    // larger than INT32_MAX by a very small value.
+    //
+    // What we can do is store this value into a uint32_t which can hold the
+    // value, and do some arithmetic to get the signed two's complement. This
+    // achieves the same assembly as casting to an int32_t with optimizations.
+    uint32_t integral_val = d;
+    int32_t val = TWOS_COMPLEMENT_UINT32_TO_INT32(integral_val);
     t.d = val;
+
     /* -0 cannot be represented as integer, so we compare the bit
         representation */
     if (u.u == t.u) {

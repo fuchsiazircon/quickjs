@@ -140,6 +140,14 @@ int dbuf_put(DynBuf *s, const uint8_t *data, size_t len)
         if (dbuf_realloc(s, s->size + len))
             return -1;
     }
+
+    // FIXME: It would be preferable to instead apply fixes to the source of
+    // whatever passes a null pointer or zero length, but there are many
+    // instances this function and used and different call paths can lead to
+    // this.
+    if (!data || !len)
+      return 0;
+
     memcpy(s->buf + s->size, data, len);
     s->size += len;
     return 0;
