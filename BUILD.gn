@@ -14,6 +14,12 @@ config("qjs-config") {
     "_GNU_SOURCE",
     "CONFIG_VERSION=\"" + version_lines[0] + "\"",
     "CONFIG_BIGNUM",
+
+    # Use a switch rather than a manually created dispatch table. Using the
+    # host-asan_ubsan variant causes the interpreter to crash with an internal
+    # stack overflow error if this table is used. The compiler should already
+    # decide which is the best way to lower a switch statement anyway.
+    "DIRECT_DISPATCH=0",
   ]
   # Suppress warnings in upstream code that are triggered by Fuchsia compilation flags.
   cflags = [
@@ -40,10 +46,6 @@ source_set("qjs-lib") {
   if (is_fuchsia) {
     deps = [ "//sdk/lib/fdio" ]
   }
-
-  # TODO(47041): UBSan has found an instance of undefined behavior in this target.
-  # Disable UBSan for this target temporarily until it is migrated into CI/CQ.
-  configs += [ "//build/config:temporarily_disable_ubsan_do_not_use" ]
 
   public_configs = [ ":qjs-config" ]
 }
