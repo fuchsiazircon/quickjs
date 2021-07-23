@@ -27,6 +27,7 @@ config("qjs-config") {
     "-Wno-implicit-fallthrough",
     "-Wno-implicit-int-float-conversion",
     "-Wno-sign-compare",
+    "-Wno-unused-but-set-variable",
     "-Wno-unused-variable",
     "-funsigned-char",
   ]
