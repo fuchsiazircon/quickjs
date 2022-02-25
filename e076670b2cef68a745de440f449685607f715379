@@ -16,6 +16,24 @@
       "message": "I guess you don\u0027t need my +2, but +2?",
       "revId": "e076670b2cef68a745de440f449685607f715379",
       "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0d9ab65d_f2f008ba",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 55804
+      },
+      "writtenOn": "2022-02-25T21:23:36Z",
+      "side": 1,
+      "message": "Thanks, always nice to have the direct owners\u0027 +2!",
+      "parentUuid": "93d48573_f8d498b7",
+      "revId": "e076670b2cef68a745de440f449685607f715379",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
     }
   ]
 }
