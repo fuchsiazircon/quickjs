@@ -30,7 +30,7 @@ template("compiled_js") {
     args = [
       "-c",
       "-o",
-      rebase_path(generated_file),
+      rebase_path(generated_file, root_build_dir),
     ]
     if (defined(invoker.module) && invoker.module) {
       args += [ "-m" ]
