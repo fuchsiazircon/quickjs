@@ -16,6 +16,24 @@
       "message": "I think maybe the fixed should be reserved for the CL that updates the flower file for rolling this in",
       "revId": "d5dc8c80a3ed7e0d1fe9ce4e1aa9b916d4bb82a6",
       "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c413882f_9a2cfe39",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 2
+      },
+      "lineNbr": 13,
+      "author": {
+        "id": 62144
+      },
+      "writtenOn": "2022-06-28T18:30:26Z",
+      "side": 1,
+      "message": "Good call",
+      "parentUuid": "5317bef4_f1fd652e",
+      "revId": "d5dc8c80a3ed7e0d1fe9ce4e1aa9b916d4bb82a6",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
     }
   ]
 }
