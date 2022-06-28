@@ -499,9 +499,10 @@ struct JSString {
     struct list_head link; /* string list */
 #endif
     union {
-        uint8_t str8[0]; /* 8 bit strings will get an extra null terminator */
-        uint16_t str16[0];
+      uint8_t *str8; /* 8 bit strings will get an extra null terminator */
+      uint16_t *str16;
     } u;
+    uint8_t str_storage[];
 };
 
 typedef struct JSClosureVar {
@@ -1874,6 +1875,8 @@ static JSString *js_alloc_string_rt(JSRuntime *rt, int max_len, int is_wide_char
     str->atom_type = 0;
     str->hash = 0;          /* optional but costless */
     str->hash_next = 0;     /* optional */
+    void **dest = is_wide_char ? (void **)&str->u.str16 : (void **)&str->u.str8;
+    *dest = &str->str_storage;
 #ifdef DUMP_LEAKS
     list_add_tail(&str->link, &rt->string_list);
 #endif
@@ -3590,6 +3593,8 @@ static no_inline int string_buffer_realloc(StringBuffer *s, int new_len, int c)
     new_size = min_int(new_size + (slack >> s->is_wide_char), JS_STRING_LEN_MAX);
     s->size = new_size;
     s->str = new_str;
+    void **dest = s->is_wide_char ? (void **)&new_str->u.str16 : (void **)&new_str->u.str8;
+    *dest = &new_str->str_storage;
     return 0;
 }
 
@@ -3819,6 +3824,8 @@ static JSValue string_buffer_end(StringBuffer *s)
         if (str == NULL)
             str = s->str;
         s->str = str;
+        void **dest = s->is_wide_char ? (void **)&str->u.str16 : (void **)&str->u.str8;
+        *dest = &str->str_storage;
     }
     if (!s->is_wide_char)
         str->u.str8[s->len] = 0;
@@ -4044,7 +4051,7 @@ void JS_FreeCString(JSContext *ctx, const char *ptr)
     if (!ptr)
         return;
     /* purposely removing constness */
-    p = (JSString *)(void *)(ptr - offsetof(JSString, u));
+    p = (JSString *)(void *)(ptr - offsetof(JSString, str_storage));
     JS_FreeValue(ctx, JS_MKPTR(JS_TAG_STRING, p));
 }
 
