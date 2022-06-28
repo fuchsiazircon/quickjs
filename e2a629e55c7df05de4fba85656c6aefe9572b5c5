@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "a6512ed8_31b0d0d4",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 1
+      },
+      "lineNbr": 12,
+      "author": {
+        "id": 25261
+      },
+      "writtenOn": "2022-06-28T18:10:28Z",
+      "side": 1,
+      "message": "Is there a bug # associated with this?",
+      "revId": "e2a629e55c7df05de4fba85656c6aefe9572b5c5",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "3dda4f35_937e2805",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 25261
+      },
+      "writtenOn": "2022-06-28T18:10:28Z",
+      "side": 1,
+      "message": "Is quickjs the kind of the 3p repo we try/want to keep synced with head or the kind of 3p repo we\u0027re ok with making local changes to? If the later, LGTM. If the former, I think it might be worth checking if upstream quickjs has a fix for this and we could just pull that change in.",
+      "revId": "e2a629e55c7df05de4fba85656c6aefe9572b5c5",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
+    }
+  ]
+}
