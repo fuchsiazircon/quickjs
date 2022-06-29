@@ -2769,6 +2769,8 @@ static JSAtom __JS_NewAtom(JSRuntime *rt, JSString *str, int atom_type)
             p->header.ref_count = 1;
             p->is_wide_char = str->is_wide_char;
             p->len = str->len;
+            void **dest = p->is_wide_char ? (void **)&p->u.str16 : (void **)&p->u.str8;
+            *dest = &p->str_storage;
 #ifdef DUMP_LEAKS
             list_add_tail(&p->link, &rt->string_list);
 #endif
@@ -3559,6 +3561,8 @@ static no_inline int string_buffer_widen(StringBuffer *s, int size)
     str = js_realloc2(s->ctx, s->str, sizeof(JSString) + (size << 1), &slack);
     if (!str)
         return string_buffer_set_error(s);
+    void **dest = s->is_wide_char ? (void **)&str->u.str16 : (void **)&str->u.str8;
+    *dest = &str->str_storage;
     size += slack >> 1;
     for(i = s->len; i-- > 0;) {
         str->u.str16[i] = str->u.str8[i];
