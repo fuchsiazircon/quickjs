@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "c05fcb9c_0f7331af",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 1
+      },
+      "lineNbr": 12,
+      "author": {
+        "id": 25261
+      },
+      "writtenOn": "2022-06-29T17:09:46Z",
+      "side": 1,
+      "message": "Bug #",
+      "revId": "bd27b40930fbc6144da2c7a72fe243e8dc497a50",
+      "serverId": "ccdefb6c-23ea-33ff-848c-339fc6ca2269"
+    }
+  ]
+}
