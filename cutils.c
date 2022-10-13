@@ -146,7 +146,7 @@ int dbuf_put(DynBuf *s, const uint8_t *data, size_t len)
     // instances this function and used and different call paths can lead to
     // this.
     if (!data || !len)
-      return 0;
+        return 0;
 
     memcpy(s->buf + s->size, data, len);
     s->size += len;
