@@ -99,6 +99,8 @@ test("qjs_test") {
     "//third_party/googletest:gtest",
   ]
 
+  configs += [ ":qjs-config" ]
+
   if (is_fuchsia) {
     deps += [ "//src/zircon/lib/zircon" ]
   }
