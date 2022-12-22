@@ -942,6 +942,7 @@ typedef enum JSCFunctionEnum {  /* XXX: should rename for namespace isolation */
 
 typedef union JSCFunctionType {
     JSCFunction *generic;
+    JSCFunctionData *generic_data;
     JSValue (*generic_magic)(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv, int magic);
     JSCFunction *constructor;
     JSValue (*constructor_magic)(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv, int magic);
@@ -959,7 +960,8 @@ typedef union JSCFunctionType {
 JSValue JS_NewCFunction2(JSContext *ctx, JSCFunction *func,
                          const char *name,
                          int length, JSCFunctionEnum cproto, int magic);
-JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
+JSValue JS_NewCFunctionData2(JSContext *ctx, JSCFunctionData *func,
+                            const char *name,
                             int length, int magic, int data_len,
                             JSValueConst *data);
 
@@ -992,6 +994,12 @@ typedef struct JSCFunctionListEntry {
             JSCFunctionType cfunc;
         } func;
         struct {
+            uint8_t length; /* XXX: should move outside union */
+            int data_len;
+            JSValueConst *data;
+            JSCFunctionData *cfunc_data;
+        } func_with_data;
+        struct {
             JSCFunctionType get;
             JSCFunctionType set;
         } getset;
@@ -1020,11 +1028,13 @@ typedef struct JSCFunctionListEntry {
 #define JS_DEF_PROP_UNDEFINED 7
 #define JS_DEF_OBJECT         8
 #define JS_DEF_ALIAS          9
+#define JS_DEF_CFUNC_DATA     10
 
 /* Note: c++ does not like nested designators */
 #define JS_CFUNC_DEF(name, length, func1) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_generic, { .generic = func1 } } } }
 #define JS_CFUNC_MAGIC_DEF(name, length, func1, magic) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_generic_magic, { .generic_magic = func1 } } } }
 #define JS_CFUNC_SPECIAL_DEF(name, length, cproto, func1) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_ ## cproto, { .cproto = func1 } } } }
+#define JS_CFUNC_DATA_DEF(name, length, func1, magic, data_len, data) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC_DATA, magic, .u = { .func_with_data = { length, data_len, data, func1 } } }
 #define JS_ITERATOR_NEXT_DEF(name, length, func1, magic) { name, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_iterator_next, { .iterator_next = func1 } } } }
 #define JS_CGETSET_DEF(name, fgetter, fsetter) { name, JS_PROP_CONFIGURABLE, JS_DEF_CGETSET, 0, .u = { .getset = { .get = { .getter = fgetter }, .set = { .setter = fsetter } } } }
 #define JS_CGETSET_MAGIC_DEF(name, fgetter, fsetter, magic) { name, JS_PROP_CONFIGURABLE, JS_DEF_CGETSET_MAGIC, magic, .u = { .getset = { .get = { .getter_magic = fgetter }, .set = { .setter_magic = fsetter } } } }
@@ -1044,9 +1054,13 @@ void JS_SetPropertyFunctionList(JSContext *ctx, JSValueConst obj,
 /* C module definition */
 
 typedef int JSModuleInitFunc(JSContext *ctx, JSModuleDef *m);
+typedef int JSModuleInitFuncWithParam(JSContext *ctx, JSModuleDef *m, void *param);
 
 JSModuleDef *JS_NewCModule(JSContext *ctx, const char *name_str,
                            JSModuleInitFunc *func);
+JSModuleDef *JS_NewCModuleWithInitParam(JSContext *ctx, const char *name_str,
+                                        JSModuleInitFuncWithParam *func,
+                                        void *param);
 /* can only be called before the module is instantiated */
 int JS_AddModuleExport(JSContext *ctx, JSModuleDef *m, const char *name_str);
 int JS_AddModuleExportList(JSContext *ctx, JSModuleDef *m,

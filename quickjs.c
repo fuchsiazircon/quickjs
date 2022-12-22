@@ -797,6 +797,8 @@ struct JSModuleDef {
     JSValue module_ns;
     JSValue func_obj; /* only used for JS modules */
     JSModuleInitFunc *init_func; /* only used for C modules */
+    JSModuleInitFuncWithParam *init_param_func; /* only used for C modules */
+    void *init_param;
     BOOL resolved : 8;
     BOOL func_created : 8;
     BOOL instantiated : 8;
@@ -5043,7 +5045,7 @@ static JSValue JS_NewCFunction3(JSContext *ctx, JSCFunction *func,
     JSValue func_obj;
     JSObject *p;
     JSAtom name_atom;
-    
+
     func_obj = JS_NewObjectProtoClass(ctx, proto_val, JS_CLASS_C_FUNCTION);
     if (JS_IsException(func_obj))
         return func_obj;
@@ -5130,12 +5132,11 @@ static JSValue js_c_function_data_call(JSContext *ctx, JSValueConst func_obj,
     return s->func(ctx, this_val, argc, arg_buf, s->magic, s->data);
 }
 
-JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
-                            int length, int magic, int data_len,
-                            JSValueConst *data)
-{
+JSValue JS_NewCFunctionData2(JSContext *ctx, JSCFunctionData *func, const char *name, int length,
+                             int magic, int data_len, JSValueConst *data) {
     JSCFunctionDataRecord *s;
     JSValue func_obj;
+    JSAtom name_atom;
     int i;
 
     func_obj = JS_NewObjectProtoClass(ctx, ctx->function_proto,
@@ -5154,9 +5155,21 @@ JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func,
     for(i = 0; i < data_len; i++)
         s->data[i] = JS_DupValue(ctx, data[i]);
     JS_SetOpaque(func_obj, s);
-    js_function_set_properties(ctx, func_obj,
-                               JS_ATOM_empty_string, length);
+
+    if (!name) {
+        js_function_set_properties(ctx, func_obj, JS_ATOM_empty_string, length);
+    } else {
+        name_atom = JS_NewAtom(ctx, name);
+        js_function_set_properties(ctx, func_obj, name_atom, length);
+        JS_FreeAtom(ctx, name_atom);
+    }
+
     return func_obj;
+}
+
+JSValue JS_NewCFunctionData(JSContext *ctx, JSCFunctionData *func, int length, int magic,
+                            int data_len, JSValueConst *data) {
+    return JS_NewCFunctionData2(ctx, func, NULL, length, magic, data_len, data);
 }
 
 static JSContext *js_autoinit_get_realm(JSProperty *pr)
@@ -27210,6 +27223,20 @@ static int add_star_export_entry(JSContext *ctx, JSModuleDef *m,
 }
 
 /* create a C module */
+JSModuleDef *JS_NewCModuleWithInitParam(JSContext *ctx, const char *name_str,
+                                        JSModuleInitFuncWithParam *func, void *param) {
+    JSModuleDef *m;
+    JSAtom name;
+    name = JS_NewAtom(ctx, name_str);
+    if (name == JS_ATOM_NULL)
+        return NULL;
+    m = js_new_module_def(ctx, name);
+    m->init_func = NULL;
+    m->init_param_func = func;
+    m->init_param = param;
+    return m;
+}
+
 JSModuleDef *JS_NewCModule(JSContext *ctx, const char *name_str,
                            JSModuleInitFunc *func)
 {
@@ -27220,6 +27247,8 @@ JSModuleDef *JS_NewCModule(JSContext *ctx, const char *name_str,
         return NULL;
     m = js_new_module_def(ctx, name);
     m->init_func = func;
+    m->init_param_func = NULL;
+    m->init_param = NULL;
     return m;
 }
 
@@ -27936,7 +27965,7 @@ static int js_create_module_function(JSContext *ctx, JSModuleDef *m)
     if (m->func_created)
         return 0;
 
-    is_c_module = (m->init_func != NULL);
+    is_c_module = (m->init_func != NULL) || (m->init_param_func != NULL);
 
     if (is_c_module) {
         /* initialize the exported variables */
@@ -28031,7 +28060,7 @@ static int js_link_module(JSContext *ctx, JSModuleDef *m)
     }
 #endif
 
-    is_c_module = (m->init_func != NULL);
+    is_c_module = (m->init_func != NULL) || (m->init_param_func != NULL);
 
     if (!is_c_module) {
         p = JS_VALUE_GET_OBJ(m->func_obj);
@@ -28343,6 +28372,12 @@ static JSValue js_evaluate_module(JSContext *ctx, JSModuleDef *m)
     if (m->init_func) {
         /* C module init */
         if (m->init_func(ctx, m) < 0)
+            ret_val = JS_EXCEPTION;
+        else
+            ret_val = JS_UNDEFINED;
+    } else if (m->init_param_func) {
+        /* C module with parameter init */
+        if (m->init_param_func(ctx, m, m->init_param) < 0)
             ret_val = JS_EXCEPTION;
         else
             ret_val = JS_UNDEFINED;
@@ -36014,6 +36049,10 @@ static JSValue JS_InstantiateFunctionListItem2(JSContext *ctx, JSObject *p,
         val = JS_NewCFunction2(ctx, e->u.func.cfunc.generic,
                                e->name, e->u.func.length, e->u.func.cproto, e->magic);
         break;
+    case JS_DEF_CFUNC_DATA:
+        val = JS_NewCFunctionData2(ctx, e->u.func_with_data.cfunc_data, e->name, e->u.func.length,
+                                   e->magic, e->u.func_with_data.data_len, e->u.func_with_data.data);
+        break;
     case JS_DEF_PROP_STRING:
         val = JS_NewAtomString(ctx, e->u.str);
         break;
@@ -36062,16 +36101,19 @@ static int JS_InstantiateFunctionListItem(JSContext *ctx, JSValueConst obj,
         }
         break;
     case JS_DEF_CFUNC:
-        if (atom == JS_ATOM_Symbol_toPrimitive) {
-            /* Symbol.toPrimitive functions are not writable */
-            prop_flags = JS_PROP_CONFIGURABLE;
-        } else if (atom == JS_ATOM_Symbol_hasInstance) {
-            /* Function.prototype[Symbol.hasInstance] is not writable nor configurable */
-            prop_flags = 0;
+    case JS_DEF_CFUNC_DATA:
+        {
+            if (atom == JS_ATOM_Symbol_toPrimitive) {
+                /* Symbol.toPrimitive functions are not writable */
+                prop_flags = JS_PROP_CONFIGURABLE;
+            } else if (atom == JS_ATOM_Symbol_hasInstance) {
+                /* Function.prototype[Symbol.hasInstance] is not writable nor configurable */
+                prop_flags = 0;
+            }
+            JS_DefineAutoInitProperty(ctx, obj, atom, JS_AUTOINIT_ID_PROP, (void *)e, prop_flags);
+            return 0;
         }
-        JS_DefineAutoInitProperty(ctx, obj, atom, JS_AUTOINIT_ID_PROP,
-                                  (void *)e, prop_flags);
-        return 0;
+        break;
     case JS_DEF_CGETSET: /* XXX: use autoinit again ? */
     case JS_DEF_CGETSET_MAGIC:
         {
@@ -36156,6 +36198,10 @@ int JS_SetModuleExportList(JSContext *ctx, JSModuleDef *m,
         case JS_DEF_CFUNC:
             val = JS_NewCFunction2(ctx, e->u.func.cfunc.generic,
                                    e->name, e->u.func.length, e->u.func.cproto, e->magic);
+            break;
+        case JS_DEF_CFUNC_DATA:
+            val = JS_NewCFunctionData2(ctx, e->u.func_with_data.cfunc_data, e->name, e->u.func.length,
+                                       e->magic, e->u.func_with_data.data_len, e->u.func_with_data.data);
             break;
         case JS_DEF_PROP_STRING:
             val = JS_NewString(ctx, e->u.str);
