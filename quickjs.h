@@ -381,11 +381,11 @@ void JS_EnableBignumExt(JSContext *ctx, JS_BOOL enable);
 JSValue js_string_codePointRange(JSContext *ctx, JSValueConst this_val,
                                  int argc, JSValueConst *argv);
 
-void *js_malloc_rt(JSRuntime *rt, size_t size);
-void js_free_rt(JSRuntime *rt, void *ptr);
-void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size);
-size_t js_malloc_usable_size_rt(JSRuntime *rt, const void *ptr);
-void *js_mallocz_rt(JSRuntime *rt, size_t size);
+void *js_malloc_rt(void *opaque, size_t size);
+void js_free_rt(void *opaque, void *ptr);
+void *js_realloc_rt(void *opaque, void *ptr, size_t size);
+size_t js_malloc_usable_size_rt(void *opaque, const void *ptr);
+void *js_mallocz_rt(void *opaque, size_t size);
 
 void *js_malloc(JSContext *ctx, size_t size);
 void js_free(JSContext *ctx, void *ptr);

@@ -1285,28 +1285,33 @@ static size_t js_malloc_usable_size_unknown(const void *ptr)
     return 0;
 }
 
-void *js_malloc_rt(JSRuntime *rt, size_t size)
+void *js_malloc_rt(void *opaque, size_t size)
 {
+    JSRuntime *rt = opaque;
     return rt->mf.js_malloc(&rt->malloc_state, size);
 }
 
-void js_free_rt(JSRuntime *rt, void *ptr)
+void js_free_rt(void *opaque, void *ptr)
 {
+    JSRuntime *rt = opaque;
     rt->mf.js_free(&rt->malloc_state, ptr);
 }
 
-void *js_realloc_rt(JSRuntime *rt, void *ptr, size_t size)
+void *js_realloc_rt(void *opaque, void *ptr, size_t size)
 {
+    JSRuntime *rt = opaque;
     return rt->mf.js_realloc(&rt->malloc_state, ptr, size);
 }
 
-size_t js_malloc_usable_size_rt(JSRuntime *rt, const void *ptr)
+size_t js_malloc_usable_size_rt(void *opaque, const void *ptr)
 {
+    JSRuntime *rt = opaque;
     return rt->mf.js_malloc_usable_size(ptr);
 }
 
-void *js_mallocz_rt(JSRuntime *rt, size_t size)
+void *js_mallocz_rt(void *opaque, size_t size)
 {
+    JSRuntime *rt = opaque;
     void *ptr;
     ptr = js_malloc_rt(rt, size);
     if (!ptr)
